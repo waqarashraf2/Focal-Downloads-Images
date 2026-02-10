@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Professional Image Batch Downloader</title>
+    <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .container {
+            max-width: 1200px;
+            margin-top: 20px;
+        }
+        .card {
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            border: none;
+        }
+        .card-header {
+            background-color: #800000;
+            color: white;
+            border-radius: 10px 10px 0 0 !important;
+            font-weight: 600;
+        }
+        .btn-primary {
+            background-color: #800000;
+            border-color: #800000;
+        }
+        .btn-primary:hover {
+            background-color: #a00000;
+            border-color: #a00000;
+        }
+        .btn-outline-primary {
+            color: #800000;
+            border-color: #800000;
+        }
+        .btn-outline-primary:hover {
+            background-color: #800000;
+            border-color: #800000;
+        }
+        .badge {
+            font-size: 12px;
+            padding: 5px 10px;
+        }
+        .progress {
+            height: 25px;
+            border-radius: 5px;
+            margin-bottom: 10px;
+        }
+        .progress-bar {
+            background-color: #800000;
+        }
+        .download-queue-item {
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 5px;
+            background-color: #f8f9fa;
+            border-left: 4px solid #800000;
+            transition: all 0.3s;
+        }
+        .download-queue-item:hover {
+            background-color: #e9ecef;
+        }
+        .download-queue-item.active {
+            background-color: #d4edda;
+            border-left-color: #28a745;
+        }
+        .download-queue-item.completed {
+            background-color: #f8f9fa;
+            border-left-color: #6c757d;
+            opacity: 0.8;
+        }
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+        }
+        .status-pending {
+            background-color: #6c757d;
+        }
+        .status-downloading {
+            background-color: #007bff;
+            animation: pulse 1.5s infinite;
+        }
+        .status-completed {
+            background-color: #28a745;
+        }
+        .status-failed {
+            background-color: #dc3545;
+        }
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        .info-box {
+            background-color: #e7f3ff;
+            border-left: 4px solid #007bff;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        .folder-structure {
+            background-color: #f8f9fa;
+            border: 1px dashed #dee2e6;
+            border-radius: 5px;
+            padding: 15px;
+            margin-top: 20px;
+        }
+        .folder-item {
+            padding-left: 20px;
+            margin-bottom: 5px;
+            position: relative;
+        }
+        .folder-item:before {
+            content: "📁";
+            position: absolute;
+            left: 0;
+        }
+        .file-item {
+            padding-left: 40px;
+            margin-bottom: 2px;
+            color: #6c757d;
+            font-size: 14px;
+        }
+        .file-item:before {
+            content: "📄";
+            margin-right: 5px;
+        }
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+        .controls button {
+            min-width: 120px;
+        }
+        .stats-box {
+            background-color: white;
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 20px;
+            border: 1px solid #dee2e6;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="row">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0"><i class="fas fa-download"></i> Professional Image Batch Downloader</h4>
+                        <span class="badge badge-light">v2.0</span>
+                    </div>
+                    <div class="card-body">
+                        <!-- Info Box -->
+                        <div class="info-box">
+                            <h5><i class="fas fa-info-circle"></i> How This Works</h5>
+                            <p class="mb-0">This tool will download all images in organized folders. Files are grouped into folders of 5 images each. Each folder downloads automatically after the previous one completes.</p>
+                        </div>
+                        
+                        <!-- Stats -->
+                        <div class="row mb-4">
+                            <div class="col-md-3">
+                                <div class="stats-box text-center">
+                                    <h6>Total Files</h6>
+                                    <h3 id="totalFiles">0</h3>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="stats-box text-center">
+                                    <h6>Folders Needed</h6>
+                                    <h3 id="totalFolders">0</h3>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="stats-box text-center">
+                                    <h6>Files per Folder</h6>
+                                    <h3 id="filesPerFolder">5</h3>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="stats-box text-center">
+                                    <h6>Status</h6>
+                                    <h5><span id="globalStatus" class="badge badge-secondary">Ready</span></h5>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Folder Structure Preview -->
+                        <div class="folder-structure">
+                            <h6><i class="fas fa-folder"></i> Folder Structure Preview</h6>
+                            <div id="folderPreview">
+                                <div class="folder-item">Folder_1 (5 files)</div>
+                                <div class="file-item">Keyne_Viana_-_IMG_7601.CR3</div>
+                                <div class="file-item">Keyne_Viana_-_IMG_7600.CR3</div>
+                                <div class="file-item">Keyne_Viana_-_IMG_7599.CR3</div>
+                                <div class="file-item">Keyne_Viana_-_IMG_7598.CR3</div>
+                                <div class="file-item">Keyne_Viana_-_IMG_7597.CR3</div>
+                                <div class="folder-item">Folder_2 (5 files)</div>
+                                <div class="folder-item">... and more</div>
+                            </div>
+                        </div>
+                        
+                        <!-- Download Controls -->
+                        <div class="controls mt-4">
+                            <button class="btn btn-primary btn-lg" onclick="startAutoDownload()" id="startBtn">
+                                <i class="fas fa-play"></i> Start Auto Download
+                            </button>
+                            <button class="btn btn-outline-primary" onclick="pauseDownload()" id="pauseBtn" disabled>
+                                <i class="fas fa-pause"></i> Pause
+                            </button>
+                            <button class="btn btn-outline-danger" onclick="stopDownload()" id="stopBtn" disabled>
+                                <i class="fas fa-stop"></i> Stop
+                            </button>
+                            <button class="btn btn-outline-secondary" onclick="retryFailed()" id="retryBtn" style="display: none;">
+                                <i class="fas fa-redo"></i> Retry Failed
+                            </button>
+                            <div class="ml-auto">
+                                <div class="form-group mb-0">
+                                    <label for="chunkSize" class="mr-2">Files per folder:</label>
+                                    <select class="form-control d-inline-block w-auto" id="chunkSize" onchange="updateChunkSize()">
+                                        <option value="5" selected>5</option>
+                                        <option value="10">10</option>
+                                        <option value="20">20</option>
+                                        <option value="50">50</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Progress -->
+                        <div class="mt-4">
+                            <h6>Overall Progress</h6>
+                            <div class="progress">
+                                <div id="overallProgress" class="progress-bar" role="progressbar" style="width: 0%"></div>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <span id="progressText">0% (0/0 files)</span>
+                                <span id="currentFolderText">Current: None</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Current Download Status -->
+                        <div class="mt-4">
+                            <h6>Current Download</h6>
+                            <div class="progress">
+                                <div id="currentProgress" class="progress-bar" role="progressbar" style="width: 0%"></div>
+                            </div>
+                            <div id="currentFileInfo" class="mt-2">Waiting to start...</div>
+                        </div>
+                        
+                        <!-- Download Queue -->
+                        <div class="mt-4" id="queueContainer" style="display: none;">
+                            <h6>Download Queue</h6>
+                            <div id="downloadQueue" class="mb-3">
+                                <!-- Queue items will be added here dynamically -->
+                            </div>
+                        </div>
+                        
+                        <!-- Logs -->
+                        <div class="mt-4">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h6 class="mb-0">Download Log</h6>
+                                <button class="btn btn-sm btn-outline-secondary" onclick="clearLogs()">
+                                    <i class="fas fa-trash"></i> Clear
+                                </button>
+                            </div>
+                            <div id="downloadLogs" class="border rounded p-3" style="height: 200px; overflow-y: auto; background-color: #f8f9fa; font-size: 14px;">
+                                <!-- Logs will appear here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+    <script>
+        // Your image URLs (truncated for readability, but will include all)
+        var upics = ["https://originals-cdn.eyewai.com/virtualstaging/626747a0ba89afec0f1595f3b0563c7dab9b7f39/Keyne_Viana_-_IMG_7601.CR3","https://originals-cdn.eyewai.com/virtualstaging/931d27afe3fe2bb9c3257affae50f7c2ae68b1f1/Keyne_Viana_-_IMG_7600.CR3","https://originals-cdn.eyewai.com/virtualstaging/c6790f6b0e9e022bc352bbce746514b797b4648b/Keyne_Viana_-_IMG_7599.CR3","https://originals-cdn.eyewai.com/virtualstaging/ad2f1ee1c08dcd1f425ad8e0916e59e3b4391210/Keyne_Viana_-_IMG_7598.CR3","https://originals-cdn.eyewai.com/virtualstaging/1d27f412f2bc4757be831d7fcf9a7edfaab838ab/Keyne_Viana_-_IMG_7597.CR3","https://originals-cdn.eyewai.com/virtualstaging/afb5622a939a38e9e9718b917b627047d950a477/Keyne_Viana_-_IMG_7591.CR3","https://originals-cdn.eyewai.com/virtualstaging/fb3c5710871f8be9cc0ff40e76ce9af6b3a7a30a/Keyne_Viana_-_IMG_7590.CR3","https://originals-cdn.eyewai.com/virtualstaging/b4b76b61289aa00d0b3bb79ffc5e205951f321c7/Keyne_Viana_-_IMG_7589.CR3","https://originals-cdn.eyewai.com/virtualstaging/23fea8780c7a0dd0a236324c02a833c0ee0af8b1/Keyne_Viana_-_IMG_7588.CR3","https://originals-cdn.eyewai.com/virtualstaging/a0cef1c23fd2291f31169199a5ef3b9995c450a2/Keyne_Viana_-_IMG_7587.CR3","https://originals-cdn.eyewai.com/virtualstaging/0649d373d4f0d4f1cb29bd59f7625604893bcbc3/Keyne_Viana_-_IMG_7586.CR3","https://originals-cdn.eyewai.com/virtualstaging/ede78c3dedc2cd2a80c4f535b406a2a8a404122c/Keyne_Viana_-_IMG_7585.CR3","https://originals-cdn.eyewai.com/virtualstaging/d76a5af4dc913f9c2750a7a082220964b1ed81d5/Keyne_Viana_-_IMG_7584.CR3","https://originals-cdn.eyewai.com/virtualstaging/9eff236a3336e611349b470d8eb99715b9b26e32/Keyne_Viana_-_IMG_7583.CR3","https://originals-cdn.eyewai.com/virtualstaging/327d8299a7e3fdc827942d033eeacab9bf0b4089/Keyne_Viana_-_IMG_7582.CR3","https://originals-cdn.eyewai.com/virtualstaging/96a97773de26c678c6af11a98f0f42f9f23ef1cc/Keyne_Viana_-_IMG_7581.CR3","https://originals-cdn.eyewai.com/virtualstaging/ac56b3c0735a2ac93a35536ba8e0784eb58f002d/Keyne_Viana_-_IMG_7580.CR3","https://originals-cdn.eyewai.com/virtualstaging/f5c091d5dc667e174cb7eef439ec0a63d43a7949/Keyne_Viana_-_IMG_7579.CR3","https://originals-cdn.eyewai.com/virtualstaging/50e461ae316d4c2d2e8beaab91d79260d8905750/Keyne_Viana_-_IMG_7578.CR3","https://originals-cdn.eyewai.com/virtualstaging/0629b589733f5342d75e53d625aa6bc3562237e4/Keyne_Viana_-_IMG_7577.CR3","https://originals-cdn.eyewai.com/virtualstaging/908687dcb4807bda94a3edae0de5d73293ae24a6/Keyne_Viana_-_IMG_7541.CR3","https://originals-cdn.eyewai.com/virtualstaging/f3ea2c09e09ce33766ebca4e58ebda25a4c0545f/Keyne_Viana_-_IMG_7540.CR3","https://originals-cdn.eyewai.com/virtualstaging/1c106829c65deeabe5f1dd0d1f3402631f559867/Keyne_Viana_-_IMG_7539.CR3","https://originals-cdn.eyewai.com/virtualstaging/cd090af99c4094c813ff5591820edc3c34281281/Keyne_Viana_-_IMG_7538.CR3","https://originals-cdn.eyewai.com/virtualstaging/f35e18256cfcece0a56c3e0e1a6caab59c530c29/Keyne_Viana_-_IMG_7537.CR3","https://originals-cdn.eyewai.com/virtualstaging/cb2eeca2a83015351f5ed5d55a9f9b1519562ca9/Keyne_Viana_-_IMG_7531.CR3","https://originals-cdn.eyewai.com/virtualstaging/f994accf80b2d288badb865631a3648d31cfb3c8/Keyne_Viana_-_IMG_7530.CR3","https://originals-cdn.eyewai.com/virtualstaging/07c2b255420b30318505a1365d400ec8dfc9e080/Keyne_Viana_-_IMG_7529.CR3","https://originals-cdn.eyewai.com/virtualstaging/722b63e0b785aa8ef301e313823a56c8142a6d85/Keyne_Viana_-_IMG_7528.CR3","https://originals-cdn.eyewai.com/virtualstaging/4159ef69123350ee0e902124c19b50ed96cbfb8d/Keyne_Viana_-_IMG_7527.CR3","https://originals-cdn.eyewai.com/virtualstaging/226d3ecf9873efb176f25f2aee03381611c511ad/Keyne_Viana_-_IMG_7520.CR3","https://originals-cdn.eyewai.com/virtualstaging/4da1b69ff14a28989f618dd716909206b78b5483/Keyne_Viana_-_IMG_7519.CR3","https://originals-cdn.eyewai.com/virtualstaging/2cbc34b1c1724bbf76356ffe75e6d8e63d728e20/Keyne_Viana_-_IMG_7518.CR3","https://originals-cdn.eyewai.com/virtualstaging/a4b3fae2b1eaa4521d7a1c0c7d9c8f63417fe2f7/Keyne_Viana_-_IMG_7517.CR3","https://originals-cdn.eyewai.com/virtualstaging/b182c7fd5cecbab68700fb6450daed031b7eeb9c/Keyne_Viana_-_IMG_7516.CR3","https://originals-cdn.eyewai.com/virtualstaging/8dd5c0320f78e604b5f5e4efc89b17859a1e3bc4/Keyne_Viana_-_IMG_7514.CR3","https://originals-cdn.eyewai.com/virtualstaging/adc158f638d6bb0cb3d5ffa9b383fcd0d950630f/Keyne_Viana_-_IMG_7513.CR3","https://originals-cdn.eyewai.com/virtualstaging/91f60ef1c47e471817270b6e43c36916b464ee4c/Keyne_Viana_-_IMG_7512.CR3","https://originals-cdn.eyewai.com/virtualstaging/bca50d07f13534d259a5108783e434d182c98a39/Keyne_Viana_-_IMG_7511.CR3","https://originals-cdn.eyewai.com/virtualstaging/3129008fcbe0781f8fb367e2ea9b28515e324a10/Keyne_Viana_-_IMG_7510.CR3","https://originals-cdn.eyewai.com/virtualstaging/942c292e360dc4d63ad7d36061928ce2d90fb72e/Keyne_Viana_-_IMG_7509.CR3","https://originals-cdn.eyewai.com/virtualstaging/1769ae1042ecf364510ac5ed5a36592f5ca79c0d/Keyne_Viana_-_IMG_7508.CR3","https://originals-cdn.eyewai.com/virtualstaging/e30644929b87d86b2a18b38f31b1e9d996baebbb/Keyne_Viana_-_IMG_7507.CR3","https://originals-cdn.eyewai.com/virtualstaging/33a3ce42ef5e17add6d374f8aeeff8e95ad0be7a/Keyne_Viana_-_IMG_7506.CR3","https://originals-cdn.eyewai.com/virtualstaging/175c80e531e5e45c1ee599e3bcc7a37d346daea4/Keyne_Viana_-_IMG_7505.CR3","https://originals-cdn.eyewai.com/virtualstaging/ab40889f649a1dbe613aca912dc5db9bd3a6c94b/Keyne_Viana_-_IMG_7504.CR3","https://originals-cdn.eyewai.com/virtualstaging/3c20e6236d38c16b1efbe92d926d8288e0975ce8/Keyne_Viana_-_IMG_7503.CR3","https://originals-cdn.eyewai.com/virtualstaging/65a9e88ace666abba338e7a609be06fef3b59e79/Keyne_Viana_-_IMG_7502.CR3","https://originals-cdn.eyewai.com/virtualstaging/fb0a6757ac0417fa31f21bcfdfff79d83ccec110/Keyne_Viana_-_IMG_7501.CR3","https://originals-cdn.eyewai.com/virtualstaging/1beeac6ea46dddebe3bd2e06c01c29d2a9b16558/Keyne_Viana_-_IMG_7500.CR3","https://originals-cdn.eyewai.com/virtualstaging/9a2cf3471bc5a829db1b6d9bb5d25c4de56b4d43/Keyne_Viana_-_IMG_7498.CR3","https://originals-cdn.eyewai.com/virtualstaging/6bc583ff345eb8989edafa9c72a7f8f7bf71239b/Keyne_Viana_-_IMG_7497.CR3","https://originals-cdn.eyewai.com/virtualstaging/8cbac1e96bf4930e77627ff0a0ab99d91339b758/Keyne_Viana_-_IMG_7496.CR3","https://originals-cdn.eyewai.com/virtualstaging/7ac13bf511c91d8d453394c74b372a382550ab07/Keyne_Viana_-_IMG_7495.CR3","https://originals-cdn.eyewai.com/virtualstaging/6769878623d9dd07b21d5523d965fbf2e5839225/Keyne_Viana_-_IMG_7494.CR3","https://originals-cdn.eyewai.com/virtualstaging/eaea0452d2ada8d07e0f7508ba2c68ea82a9a543/Keyne_Viana_-_IMG_7493.CR3","https://originals-cdn.eyewai.com/virtualstaging/9bc2fd7fea3eaab2c1e42c9235122c238e3a23d4/Keyne_Viana_-_IMG_7492.CR3","https://originals-cdn.eyewai.com/virtualstaging/21b78d9be6300e1486ff83f4fe54cec53dcd21e5/Keyne_Viana_-_IMG_7491.CR3","https://originals-cdn.eyewai.com/virtualstaging/67aba1fa45f3f3133c38402345bd5ad171b26edf/Keyne_Viana_-_IMG_7490.CR3","https://originals-cdn.eyewai.com/virtualstaging/f81987d19b75c8f9c64295d623f317eac125dc85/Keyne_Viana_-_IMG_7489.CR3","https://originals-cdn.eyewai.com/virtualstaging/37ba912ce29954f967ae0bf6d3f87d6244ba4fee/Keyne_Viana_-_IMG_7488.CR3","https://originals-cdn.eyewai.com/virtualstaging/524d4f9280105a699249e48c1fbeb90dee5a724f/Keyne_Viana_-_IMG_7487.CR3","https://originals-cdn.eyewai.com/virtualstaging/b3e3f18559cfcd58caee2a7467fb2bbaa252fe3f/Keyne_Viana_-_IMG_7486.CR3","https://originals-cdn.eyewai.com/virtualstaging/df4f06290ca4b5605179270f20a2291af00dd28c/Keyne_Viana_-_IMG_7485.CR3","https://originals-cdn.eyewai.com/virtualstaging/6d33f741aa5013391ba61cd9c889e99652a4abe8/Keyne_Viana_-_IMG_7484.CR3","https://originals-cdn.eyewai.com/virtualstaging/6cf98291067dfe74fc48c9c57f6e41d432af00db/Keyne_Viana_-_IMG_7482.CR3","https://originals-cdn.eyewai.com/virtualstaging/870f2de39f73054cc2e8f01caa0cf3229c20adf7/Keyne_Viana_-_IMG_7481.CR3","https://originals-cdn.eyewai.com/virtualstaging/29025a5cd894bccc1efdbcdaab1c8823115b016d/Keyne_Viana_-_IMG_7480.CR3","https://originals-cdn.eyewai.com/virtualstaging/270cf252c374f2d32cbb8ee8184930f786d166e2/Keyne_Viana_-_IMG_7479.CR3","https://originals-cdn.eyewai.com/virtualstaging/ab93bbb60670e4ff9fd4060fe7f8f80cbdefd8f3/Keyne_Viana_-_IMG_7478.CR3","https://originals-cdn.eyewai.com/virtualstaging/811f9d7a5a13bea7e1ba6979aefbdf5d1c0c3790/Keyne_Viana_-_IMG_7472.CR3","https://originals-cdn.eyewai.com/virtualstaging/9b60521bf696079c1f90093135c7630fe9b14f53/Keyne_Viana_-_IMG_7471.CR3","https://originals-cdn.eyewai.com/virtualstaging/8a83e2a5c5a9c3e0165b2566cf9c4583954e4ecc/Keyne_Viana_-_IMG_7470.CR3","https://originals-cdn.eyewai.com/virtualstaging/38762a11258f50faa5310db6ca827b1145b1d3c7/Keyne_Viana_-_IMG_7469.CR3","https://originals-cdn.eyewai.com/virtualstaging/30a3af514b2e58ac3421ae3003a725cf04d643a6/Keyne_Viana_-_IMG_7468.CR3","https://originals-cdn.eyewai.com/virtualstaging/a851085906a9af9dce5ad6c626d870ad3c3dfd36/Keyne_Viana_-_IMG_7467.CR3","https://originals-cdn.eyewai.com/virtualstaging/c05a5ad635fcc1c82a17875fe970244336c0318e/Keyne_Viana_-_IMG_7466.CR3","https://originals-cdn.eyewai.com/virtualstaging/2e9f6bea6b2d25da687280380c23a3001c30b4df/Keyne_Viana_-_IMG_7465.CR3","https://originals-cdn.eyewai.com/virtualstaging/6d69c60166cac43836475eedcdba98bc2a6810c8/Keyne_Viana_-_IMG_7464.CR3","https://originals-cdn.eyewai.com/virtualstaging/5c56f9859cb5cfea94c43a73a980ad094fe32561/Keyne_Viana_-_IMG_7463.CR3","https://originals-cdn.eyewai.com/virtualstaging/af0e3a55b75c0b51da7585f1d976b9ffeed6291d/Keyne_Viana_-_IMG_7445.CR3","https://originals-cdn.eyewai.com/virtualstaging/e0460419ebdf22e5bd2ca83d5f730127317e9417/Keyne_Viana_-_IMG_7444.CR3","https://originals-cdn.eyewai.com/virtualstaging/14bdb5df1a54e5670f480cc34493abafefa13640/Keyne_Viana_-_IMG_7443.CR3","https://originals-cdn.eyewai.com/virtualstaging/4f54bf0ecc03b08ddf4ecb1270c33aaceb098575/Keyne_Viana_-_IMG_7442.CR3","https://originals-cdn.eyewai.com/virtualstaging/ebd54e319e4c6665a4dadfb0ff278b04a9a032f2/Keyne_Viana_-_IMG_7441.CR3","https://originals-cdn.eyewai.com/virtualstaging/fad7ccc12e774515d6d15ae299c937a6cfbdc04b/Keyne_Viana_-_IMG_7439.CR3","https://originals-cdn.eyewai.com/virtualstaging/e19b52b8013c477caffe14f2ae76ce76d8bbbb3f/Keyne_Viana_-_IMG_7438.CR3","https://originals-cdn.eyewai.com/virtualstaging/4edd3936d357b94add445caf73c49fe03f5bc760/Keyne_Viana_-_IMG_7437.CR3","https://originals-cdn.eyewai.com/virtualstaging/93076e1b0d93a58a83bdc863d6ac9fc4b328047b/Keyne_Viana_-_IMG_7436.CR3","https://originals-cdn.eyewai.com/virtualstaging/ea3f80874690ab6171eeb80c43caf0bcf8275057/Keyne_Viana_-_IMG_7435.CR3","https://originals-cdn.eyewai.com/virtualstaging/fdd6c232e5e0168b7db40b4be956ddc152695765/Keyne_Viana_-_IMG_7434.CR3","https://originals-cdn.eyewai.com/virtualstaging/485894f1b09d89a725dce3c2f69b102812f11d64/Keyne_Viana_-_IMG_7433.CR3","https://originals-cdn.eyewai.com/virtualstaging/5e07d4de9eb8467d3ed09ed44b8ea325c10ebabc/Keyne_Viana_-_IMG_7432.CR3","https://originals-cdn.eyewai.com/virtualstaging/d5e384eafdc6304bf1bd8e17fadaf5dd4842a259/Keyne_Viana_-_IMG_7431.CR3","https://originals-cdn.eyewai.com/virtualstaging/09b0f9d7ed05c8b2283cf387521f99744dbd954e/Keyne_Viana_-_IMG_7430.CR3","https://originals-cdn.eyewai.com/virtualstaging/0d1dd31054f49885b593d1bccd0c1a8050c8d65c/Keyne_Viana_-_IMG_7418.CR3","https://originals-cdn.eyewai.com/virtualstaging/766d74bf0fb45433a1c40728dbe2c906343a3012/Keyne_Viana_-_IMG_7417.CR3","https://originals-cdn.eyewai.com/virtualstaging/1c701902f44dde5e1d8e63bdc9ed2ec6637650ed/Keyne_Viana_-_IMG_7416.CR3","https://originals-cdn.eyewai.com/virtualstaging/caffa641d6d2b6c368755469e1b82f4c9a501c9f/Keyne_Viana_-_IMG_7415.CR3","https://originals-cdn.eyewai.com/virtualstaging/c279337f7e42ad92321ef947e999d530a3d0b119/Keyne_Viana_-_IMG_7414.CR3","https://originals-cdn.eyewai.com/virtualstaging/7d3415c08cb79373b3b4277d07057f18205f5da5/Keyne_Viana_-_IMG_7391.CR3","https://originals-cdn.eyewai.com/virtualstaging/0913d04fb6f0db2f67c4038b97a1100d265bf407/Keyne_Viana_-_IMG_7390.CR3","https://originals-cdn.eyewai.com/virtualstaging/8daefefb7cb436c711188a2cf76cd3843f39d8a3/Keyne_Viana_-_IMG_7389.CR3","https://originals-cdn.eyewai.com/virtualstaging/9cb7d5f842aa0fbc0763420c0bf54ea634b929ef/Keyne_Viana_-_IMG_7388.CR3","https://originals-cdn.eyewai.com/virtualstaging/68e7b5dfab73319983e4d2bc6c1ec4b2fcc6afdb/Keyne_Viana_-_IMG_7387.CR3","https://originals-cdn.eyewai.com/virtualstaging/0661fc8a43bd34ae433e42785f0eddad98c68567/Keyne_Viana_-_IMG_7386.CR3","https://originals-cdn.eyewai.com/virtualstaging/d1505d9e5d4ca271473711e17ce7795003d99f0e/Keyne_Viana_-_IMG_7385.CR3","https://originals-cdn.eyewai.com/virtualstaging/069b4e6a251aefd91bdd0ab47ae507bc803c3840/Keyne_Viana_-_IMG_7384.CR3","https://originals-cdn.eyewai.com/virtualstaging/56eeb2e6ad1f53c31ccb9b0c1f70927609e4517e/Keyne_Viana_-_IMG_7383.CR3","https://originals-cdn.eyewai.com/virtualstaging/02032b8872f847ceafd5df892bd3a477042f2cd8/Keyne_Viana_-_IMG_7382.CR3","https://originals-cdn.eyewai.com/virtualstaging/0259207c3eb6adaa4f35c2e417a4dae55bfc54ca/Keyne_Viana_-_IMG_7376.CR3","https://originals-cdn.eyewai.com/virtualstaging/a9a8a277c06f5a6b0b4980c46a458b381ad18717/Keyne_Viana_-_IMG_7375.CR3","https://originals-cdn.eyewai.com/virtualstaging/ae91414dfc2b183bd28d13b3f1b01a199a86df8c/Keyne_Viana_-_IMG_7374.CR3","https://originals-cdn.eyewai.com/virtualstaging/2ef54e5f6bec47ae66ff5578fa3457682e52714e/Keyne_Viana_-_IMG_7373.CR3","https://originals-cdn.eyewai.com/virtualstaging/4cf99250be36fb1171b0ce3303df461ab6bea0fc/Keyne_Viana_-_IMG_7372.CR3","https://originals-cdn.eyewai.com/virtualstaging/b9e45c536565e223848d3fba0e9e892f4492d4da/Keyne_Viana_-_IMG_7371.CR3","https://originals-cdn.eyewai.com/virtualstaging/1d071a5c060960e7e57a8987fa0332db13a9d964/Keyne_Viana_-_IMG_7370.CR3","https://originals-cdn.eyewai.com/virtualstaging/43ef8359ef35b312316f39ab854ee274a75bc35e/Keyne_Viana_-_IMG_7369.CR3","https://originals-cdn.eyewai.com/virtualstaging/5c19853c73ee091cf33b770ffdd601b83b13f78e/Keyne_Viana_-_IMG_7368.CR3","https://originals-cdn.eyewai.com/virtualstaging/0cad892d06dbac47bea94a952caaa931ce1d92df/Keyne_Viana_-_IMG_7367.CR3","https://originals-cdn.eyewai.com/virtualstaging/54da8c8b4da6cb710fa5cfacc6eb5b07a80597dc/Keyne_Viana_-_IMG_7366.CR3","https://originals-cdn.eyewai.com/virtualstaging/29ac143ce439875896c9f6386c609a977c672cf8/Keyne_Viana_-_IMG_7365.CR3","https://originals-cdn.eyewai.com/virtualstaging/a86629091a6de9e9cbb46bc91a540e0fdf737428/Keyne_Viana_-_IMG_7364.CR3","https://originals-cdn.eyewai.com/virtualstaging/32179083ade61dd452344a97a41406c2c4b46c81/Keyne_Viana_-_IMG_7363.CR3","https://originals-cdn.eyewai.com/virtualstaging/a86d8f6af6347ce371dd53327639842ec21e482d/Keyne_Viana_-_IMG_7362.CR3","https://originals-cdn.eyewai.com/virtualstaging/c46ca16a1e20109c04a0b2b3bccdcc0c04b0fd99/Keyne_Viana_-_IMG_7361.CR3","https://originals-cdn.eyewai.com/virtualstaging/84868f01f1bfafb4cb9ae5bf9f25d11ca3661c7d/Keyne_Viana_-_IMG_7360.CR3","https://originals-cdn.eyewai.com/virtualstaging/ac90abced1a19c6149a2c1979b7f136a8a7bd55c/Keyne_Viana_-_IMG_7359.CR3","https://originals-cdn.eyewai.com/virtualstaging/c7696552feab437ce184389a74f44e1f37d30268/Keyne_Viana_-_IMG_7358.CR3","https://originals-cdn.eyewai.com/virtualstaging/61f38d879bdf974a6a7d19488fa8ef2b910a9ed1/Keyne_Viana_-_IMG_7357.CR3","https://originals-cdn.eyewai.com/virtualstaging/8fe2719b1e0353d579343fa84c4c02c489ad8a2b/Keyne_Viana_-_IMG_7351.CR3","https://originals-cdn.eyewai.com/virtualstaging/5c332824372125e88537c8bd2b036be4ddba07da/Keyne_Viana_-_IMG_7350.CR3","https://originals-cdn.eyewai.com/virtualstaging/be18b7594243f45ad5027b70400c0841bb2d9fa9/Keyne_Viana_-_IMG_7349.CR3","https://originals-cdn.eyewai.com/virtualstaging/1c5189cf12d8664fa70f5a6f43342b3cbf05c788/Keyne_Viana_-_IMG_7348.CR3","https://originals-cdn.eyewai.com/virtualstaging/f4402acd92937840c6e4a264c5f8b1a8ba59b505/Keyne_Viana_-_IMG_7347.CR3","https://originals-cdn.eyewai.com/virtualstaging/7b0dd79b6e1e66751a70dee407c4a0b054821155/Keyne_Viana_-_IMG_7346.CR3","https://originals-cdn.eyewai.com/virtualstaging/21e9aeff8ade52201c5eaace0408a1ac46d82168/Keyne_Viana_-_IMG_7345.CR3","https://originals-cdn.eyewai.com/virtualstaging/10ddb50a98f8b0852f4f1ee586c643e39bb781a6/Keyne_Viana_-_IMG_7344.CR3","https://originals-cdn.eyewai.com/virtualstaging/f2f4f6e84b462ee20b92f377d6ddff76f830a3e7/Keyne_Viana_-_IMG_7343.CR3","https://originals-cdn.eyewai.com/virtualstaging/47cff83b7115f3f3f16a8b32054160daec470f9b/Keyne_Viana_-_IMG_7342.CR3","https://originals-cdn.eyewai.com/virtualstaging/d94be36ba566629a771362eeacbc12e93d376889/Keyne_Viana_-_IMG_7341.CR3","https://originals-cdn.eyewai.com/virtualstaging/ada99eeb5bd472c5e22684b50c52d14a79bf01c1/Keyne_Viana_-_IMG_7340.CR3","https://originals-cdn.eyewai.com/virtualstaging/27f22da3ff0ff86100d0d95b035081d0675aed2f/Keyne_Viana_-_IMG_7339.CR3","https://originals-cdn.eyewai.com/virtualstaging/2a72d4271315a9bf834b331290a496cddad15de5/Keyne_Viana_-_IMG_7338.CR3","https://originals-cdn.eyewai.com/virtualstaging/47b78304bd4543b6a14c04f619a682c3c6f07a0a/Keyne_Viana_-_IMG_7337.CR3","https://originals-cdn.eyewai.com/virtualstaging/4e2a83cda2bc0be6441e08c05a677381ba124744/Keyne_Viana_-_IMG_7336.CR3","https://originals-cdn.eyewai.com/virtualstaging/1cf27e3e3cfa192243c30d4b3564975813fb7574/Keyne_Viana_-_IMG_7335.CR3","https://originals-cdn.eyewai.com/virtualstaging/c608e34eeef5a896fc423e3d777a34e17c1f5668/Keyne_Viana_-_IMG_7334.CR3","https://originals-cdn.eyewai.com/virtualstaging/a5cc9d89328e95f5cae319a89eaccbb221005478/Keyne_Viana_-_IMG_7333.CR3","https://originals-cdn.eyewai.com/virtualstaging/ae9e4543f17c0172c82c1c5f8e4c4973e927d166/Keyne_Viana_-_IMG_7332.CR3","https://originals-cdn.eyewai.com/virtualstaging/16f818add38c30ad397addcdb22f342ecd0ed2d3/Keyne_Viana_-_IMG_7326.CR3","https://originals-cdn.eyewai.com/virtualstaging/4ed7e10c1dfb0d6075fb4e68d7fa03332c4bf32f/Keyne_Viana_-_IMG_7325.CR3","https://originals-cdn.eyewai.com/virtualstaging/c7a13a1f9c8b8b50a2ecde4c319538636a46ea74/Keyne_Viana_-_IMG_7324.CR3","https://originals-cdn.eyewai.com/virtualstaging/0e30d76fed48eeda96745ab15889020f9fa84d6b/Keyne_Viana_-_IMG_7323.CR3","https://originals-cdn.eyewai.com/virtualstaging/5e28420958ad672e09a201ee6d98604c17700681/Keyne_Viana_-_IMG_7322.CR3","https://originals-cdn.eyewai.com/virtualstaging/9d0a62df0d4a9d1238e9fe790dc75371524313cf/Keyne_Viana_-_IMG_7321.CR3","https://originals-cdn.eyewai.com/virtualstaging/27dfe953eaebf12a228818ed46c46830f9f21a9c/Keyne_Viana_-_IMG_7320.CR3","https://originals-cdn.eyewai.com/virtualstaging/5340bf3bd405b6c6ae3a9bde0042e1510ce56242/Keyne_Viana_-_IMG_7319.CR3","https://originals-cdn.eyewai.com/virtualstaging/a057343b3b2bffc7791787e63234b57283dd0947/Keyne_Viana_-_IMG_7318.CR3","https://originals-cdn.eyewai.com/virtualstaging/092f682467b726cfba262758b8b434bc75c5efdb/Keyne_Viana_-_IMG_7317.CR3","https://originals-cdn.eyewai.com/virtualstaging/554c6e3ee64f8f82520f713d777501827511db88/Keyne_Viana_-_IMG_7316.CR3","https://originals-cdn.eyewai.com/virtualstaging/4e8e6b5921f2f28a879d60d6d5eb8d70f1496043/Keyne_Viana_-_IMG_7315.CR3","https://originals-cdn.eyewai.com/virtualstaging/5b6462d9c48ee3850c57257658a4b8598285ad85/Keyne_Viana_-_IMG_7314.CR3","https://originals-cdn.eyewai.com/virtualstaging/978e09f60defee4163d69e33b90436479bdcc589/Keyne_Viana_-_IMG_7313.CR3","https://originals-cdn.eyewai.com/virtualstaging/3addc52e5099bc736a958ff8b7cbe6feb0332405/Keyne_Viana_-_IMG_7312.CR3","https://originals-cdn.eyewai.com/virtualstaging/7cfd419831fd12da6940474c56a7bb70dae06c2a/Keyne_Viana_-_IMG_7310.CR3","https://originals-cdn.eyewai.com/virtualstaging/91b41e12f2323f335e6aad6473f6885b55a9fc97/Keyne_Viana_-_IMG_7309.CR3","https://originals-cdn.eyewai.com/virtualstaging/d8b9655e1cdd6adab4e1b38e97432f22748e6309/Keyne_Viana_-_IMG_7308.CR3","https://originals-cdn.eyewai.com/virtualstaging/c513ec84daf708c1a569c1cb5c24107486e280b8/Keyne_Viana_-_IMG_7307.CR3","https://originals-cdn.eyewai.com/virtualstaging/979505421536ff3dca742c2a23f21549432c1257/Keyne_Viana_-_IMG_7306.CR3","https://originals-cdn.eyewai.com/virtualstaging/c43a4680caccf66eba438071bbc3185b3f280797/Keyne_Viana_-_IMG_7304.CR3","https://originals-cdn.eyewai.com/virtualstaging/7ecf79a4a4e94df2161efbeabf3dbd6c6e5985b6/Keyne_Viana_-_IMG_7303.CR3","https://originals-cdn.eyewai.com/virtualstaging/81b2e42e943ebeedf941fce877b8544504d559f3/Keyne_Viana_-_IMG_7302.CR3","https://originals-cdn.eyewai.com/virtualstaging/1fbde687f0f421aaa1cc0f678f007955e6b8b60c/Keyne_Viana_-_IMG_7301.CR3","https://originals-cdn.eyewai.com/virtualstaging/0ba6ec7d8bde17bdd42362c1d95e6121419637a8/Keyne_Viana_-_IMG_7300.CR3","https://originals-cdn.eyewai.com/virtualstaging/6f12e5ae2fd36f2be6fbfa9200978a7fddf058fc/Keyne_Viana_-_IMG_7299.CR3","https://originals-cdn.eyewai.com/virtualstaging/4f98ed66f5be14d3f5525f7aef6f11a82bcc8976/Keyne_Viana_-_IMG_7298.CR3","https://originals-cdn.eyewai.com/virtualstaging/c6e67e072b0553a531a34356aaa6ea7ae6be0a8f/Keyne_Viana_-_IMG_7297.CR3","https://originals-cdn.eyewai.com/virtualstaging/e82c9e2744c4eb82293ddba92a80bad7a9370209/Keyne_Viana_-_IMG_7296.CR3","https://originals-cdn.eyewai.com/virtualstaging/d1e37898007b0e09efe917e28a87ecee80867d69/Keyne_Viana_-_IMG_7295.CR3","https://originals-cdn.eyewai.com/virtualstaging/673d36a8cd689e1503a4d4bc4d38eda529ab43a7/Keyne_Viana_-_IMG_7289.CR3","https://originals-cdn.eyewai.com/virtualstaging/aa42d640ff29b1f96b0cbb9f13a07d28b8151448/Keyne_Viana_-_IMG_7288.CR3","https://originals-cdn.eyewai.com/virtualstaging/f215e26bb63dadf02412b5af5f329262f7db55fc/Keyne_Viana_-_IMG_7287.CR3","https://originals-cdn.eyewai.com/virtualstaging/804e9c5d88a909f09189e55daa0abdbbff449047/Keyne_Viana_-_IMG_7286.CR3","https://originals-cdn.eyewai.com/virtualstaging/17af1a04bdc78e3c76920a4426680d5895d742c9/Keyne_Viana_-_IMG_7285.CR3","https://originals-cdn.eyewai.com/virtualstaging/ac6389ff4138f2611e3771cdacb27fcc9ba6d0e1/Keyne_Viana_-_IMG_7268.CR3","https://originals-cdn.eyewai.com/virtualstaging/fbcb19bdc34e76140883b94c2ca2f061c4eba720/Keyne_Viana_-_IMG_7267.CR3","https://originals-cdn.eyewai.com/virtualstaging/ebc4aedeab109157b107393d3817471071ffc1df/Keyne_Viana_-_IMG_7266.CR3","https://originals-cdn.eyewai.com/virtualstaging/bc7b5e58ff4443146828d7b412b76d81a740c744/Keyne_Viana_-_IMG_7265.CR3","https://originals-cdn.eyewai.com/virtualstaging/fac3201ff6f291c6172f21a66ca0a1afba80d579/Keyne_Viana_-_IMG_7264.CR3","https://originals-cdn.eyewai.com/virtualstaging/9c7709f43ae89743e18464eaa65f6b2ee9a19953/Keyne_Viana_-_IMG_7258.CR3","https://originals-cdn.eyewai.com/virtualstaging/4cb36a6d375b68b89219057efa32a82244d1a3fc/Keyne_Viana_-_IMG_7257.CR3","https://originals-cdn.eyewai.com/virtualstaging/62c13cf89633434e57315b180b538d0b6986bf22/Keyne_Viana_-_IMG_7256.CR3","https://originals-cdn.eyewai.com/virtualstaging/fe07b0255dec7b04b0c521d6b90b488a1ba04142/Keyne_Viana_-_IMG_7255.CR3","https://originals-cdn.eyewai.com/virtualstaging/19ecbdb2444c3f5d3c629d7510c55e455c6248ba/Keyne_Viana_-_IMG_7254.CR3","https://originals-cdn.eyewai.com/virtualstaging/0eff6cbe65807bc29ed95aaeb9e06a049607d954/Keyne_Viana_-_IMG_7248.CR3","https://originals-cdn.eyewai.com/virtualstaging/ae3261f2490459b7c59388c3dfb5261cf610d41b/Keyne_Viana_-_IMG_7247.CR3","https://originals-cdn.eyewai.com/virtualstaging/3d6316434f1b8d8e1e93396795e29c37ef7e4fc8/Keyne_Viana_-_IMG_7246.CR3","https://originals-cdn.eyewai.com/virtualstaging/cdb0d99892f55fc8c62f0ea27defb5aac424e9dd/Keyne_Viana_-_IMG_7245.CR3","https://originals-cdn.eyewai.com/virtualstaging/a83a6ef76eee7601c0c91502cef05fe5ad8d6d9f/Keyne_Viana_-_IMG_7244.CR3","https://originals-cdn.eyewai.com/virtualstaging/809cab43209a2744dcf30680a579bbdcafa85736/Keyne_Viana_-_IMG_7243.CR3","https://originals-cdn.eyewai.com/virtualstaging/157e730455898c8f7317e2f2ed579f3b1adcadfd/Keyne_Viana_-_IMG_7242.CR3","https://originals-cdn.eyewai.com/virtualstaging/b70eb8543209e73d286ad706fb778caf076c7cd3/Keyne_Viana_-_IMG_7241.CR3","https://originals-cdn.eyewai.com/virtualstaging/507f81d6d0d85693f56c3b31199921acd304e488/Keyne_Viana_-_IMG_7240.CR3","https://originals-cdn.eyewai.com/virtualstaging/69ed15c230d26b845ccc10b48843d688f2a18ce9/Keyne_Viana_-_IMG_7239.CR3","https://originals-cdn.eyewai.com/virtualstaging/34993dd855da6f65e8030421e2de1efb672ea2fc/Keyne_Viana_-_IMG_7236.CR3","https://originals-cdn.eyewai.com/virtualstaging/ec37e5a521d3b515674f0a8a8cb64cd4230aa3d5/Keyne_Viana_-_IMG_7235.CR3","https://originals-cdn.eyewai.com/virtualstaging/962de3cb961a3c2d9caa062ab8b0e657686ef197/Keyne_Viana_-_IMG_7234.CR3","https://originals-cdn.eyewai.com/virtualstaging/1b77635efb4b64309fa355afe92f558d255d66a0/Keyne_Viana_-_IMG_7233.CR3","https://originals-cdn.eyewai.com/virtualstaging/988874eaa2011d9f6697ee6bbffe24f9d10ec22f/Keyne_Viana_-_IMG_7232.CR3","https://originals-cdn.eyewai.com/virtualstaging/c8a1f5a4db8641ae6d1b07d5c8c2d9820b5d0da4/Keyne_Viana_-_IMG_7231.CR3","https://originals-cdn.eyewai.com/virtualstaging/2092651a7ff0d73894dc2e2bd6aeb3dcbb900975/Keyne_Viana_-_IMG_7230.CR3","https://originals-cdn.eyewai.com/virtualstaging/ba0e43b1d3536715da3c966a44fd01298c85592a/Keyne_Viana_-_IMG_7229.CR3","https://originals-cdn.eyewai.com/virtualstaging/82c7f73e0aa00d280f4cbeb0c97cdffe54812de1/Keyne_Viana_-_IMG_7228.CR3","https://originals-cdn.eyewai.com/virtualstaging/bdca9c1f7f505ee6999f402a77dd6cbe73730ffc/Keyne_Viana_-_IMG_7227.CR3","https://originals-cdn.eyewai.com/virtualstaging/824bec5e189f2b21aec592eb62617ced4a2d4847/Keyne_Viana_-_IMG_7216.CR3","https://originals-cdn.eyewai.com/virtualstaging/24ee2cc6f4123142d5fdf8721844d6c6c9de3e37/Keyne_Viana_-_IMG_7215.CR3","https://originals-cdn.eyewai.com/virtualstaging/2970b8fa7cf51d1a2c7dc04ac39f1822ccf446ae/Keyne_Viana_-_IMG_7214.CR3","https://originals-cdn.eyewai.com/virtualstaging/d6090df7b6657aaa4ebe22e679b5d695c1994873/Keyne_Viana_-_IMG_7213.CR3","https://originals-cdn.eyewai.com/virtualstaging/08d2ad53ea172a861c9842a76961296200473fd8/Keyne_Viana_-_IMG_7212.CR3"];
+        
+        // State variables
+        let currentChunkSize = 5;
+        let isDownloading = false;
+        let isPaused = false;
+        let currentFolderIndex = 0;
+        let totalFolders = 0;
+        let folders = [];
+        let downloadedFiles = 0;
+        let failedFiles = [];
+        let downloadQueue = [];
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            updateStats();
+            createFolderPreview();
+        });
+        
+        // Update statistics
+        function updateStats() {
+            document.getElementById('totalFiles').textContent = upics.length;
+            totalFolders = Math.ceil(upics.length / currentChunkSize);
+            document.getElementById('totalFolders').textContent = totalFolders;
+            document.getElementById('filesPerFolder').textContent = currentChunkSize;
+        }
+        
+        // Update chunk size
+        function updateChunkSize() {
+            currentChunkSize = parseInt(document.getElementById('chunkSize').value);
+            updateStats();
+            createFolderPreview();
+        }
+        
+        // Create folder structure preview
+        function createFolderPreview() {
+            const preview = document.getElementById('folderPreview');
+            preview.innerHTML = '';
+            
+            for (let i = 0; i < Math.min(3, totalFolders); i++) {
+                const start = i * currentChunkSize;
+                const end = Math.min(start + currentChunkSize, upics.length);
+                const folderName = `Folder_${i + 1} (${end - start} files)`;
+                
+                const folderDiv = document.createElement('div');
+                folderDiv.className = 'folder-item';
+                folderDiv.textContent = folderName;
+                preview.appendChild(folderDiv);
+                
+                // Show first 3 files in first folder
+                if (i === 0) {
+                    for (let j = start; j < Math.min(start + 3, end); j++) {
+                        const filename = upics[j].substring(upics[j].lastIndexOf("/") + 1);
+                        const fileDiv = document.createElement('div');
+                        fileDiv.className = 'file-item';
+                        fileDiv.textContent = filename;
+                        preview.appendChild(fileDiv);
+                    }
+                    if (end - start > 3) {
+                        const moreDiv = document.createElement('div');
+                        moreDiv.className = 'file-item';
+                        moreDiv.textContent = `... and ${end - start - 3} more`;
+                        preview.appendChild(moreDiv);
+                    }
+                }
+            }
+            
+            if (totalFolders > 3) {
+                const moreFolders = document.createElement('div');
+                moreFolders.className = 'folder-item';
+                moreFolders.textContent = `... and ${totalFolders - 3} more folders`;
+                preview.appendChild(moreFolders);
+            }
+        }
+        
+        // Start automatic download
+        async function startAutoDownload() {
+            if (isDownloading) {
+                addLog("Download is already in progress", "warning");
+                return;
+            }
+            
+            if (!confirm(`This will download ${upics.length} files into ${totalFolders} folders (${currentChunkSize} files per folder). Continue?`)) {
+                return;
+            }
+            
+            isDownloading = true;
+            isPaused = false;
+            currentFolderIndex = 0;
+            downloadedFiles = 0;
+            failedFiles = [];
+            
+            // Update UI
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('pauseBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = false;
+            document.getElementById('retryBtn').style.display = 'none';
+            document.getElementById('globalStatus').className = 'badge badge-primary';
+            document.getElementById('globalStatus').textContent = 'Downloading';
+            
+            // Create folders array
+            folders = [];
+            for (let i = 0; i < upics.length; i += currentChunkSize) {
+                folders.push(upics.slice(i, i + currentChunkSize));
+            }
+            
+            // Show queue
+            showDownloadQueue();
+            
+            // Start downloading
+            addLog(`Starting download of ${upics.length} files in ${folders.length} folders`, "info");
+            
+            await downloadNextFolder();
+        }
+        
+        // Download next folder
+        async function downloadNextFolder() {
+            if (isPaused || !isDownloading) return;
+            
+            if (currentFolderIndex >= folders.length) {
+                // All folders downloaded
+                finishDownload();
+                return;
+            }
+            
+            // Update current folder status
+            updateQueueStatus(currentFolderIndex, 'downloading');
+            document.getElementById('currentFolderText').textContent = `Current: Folder ${currentFolderIndex + 1}/${folders.length}`;
+            
+            const folder = folders[currentFolderIndex];
+            const folderName = `Folder_${currentFolderIndex + 1}`;
+            
+            addLog(`Starting download of ${folderName} (${folder.length} files)`, "info");
+            
+            // Download folder as ZIP
+            await downloadFolderAsZip(folder, folderName);
+            
+            if (!isPaused && isDownloading) {
+                currentFolderIndex++;
+                updateQueueStatus(currentFolderIndex - 1, 'completed');
+                
+                // Small delay before next folder
+                await delay(1000);
+                
+                // Download next folder
+                await downloadNextFolder();
+            }
+        }
+        
+        // Download folder as ZIP
+        async function downloadFolderAsZip(urls, folderName) {
+            const zip = new JSZip();
+            let successfulDownloads = 0;
+            
+            for (let i = 0; i < urls.length; i++) {
+                if (isPaused || !isDownloading) {
+                    addLog(`Download paused for ${folderName}`, "warning");
+                    return false;
+                }
+                
+                const url = urls[i];
+                const filename = url.substring(url.lastIndexOf("/") + 1);
+                
+                // Update current file progress
+                const progressPercent = ((i + 1) / urls.length) * 100;
+                document.getElementById('currentProgress').style.width = `${progressPercent}%`;
+                document.getElementById('currentFileInfo').textContent = 
+                    `${folderName}: ${i + 1}/${urls.length} - ${filename}`;
+                
+                // Update overall progress
+                const overallProgress = ((downloadedFiles + i + 1) / upics.length) * 100;
+                document.getElementById('overallProgress').style.width = `${overallProgress}%`;
+                document.getElementById('progressText').textContent = 
+                    `${Math.round(overallProgress)}% (${downloadedFiles + i + 1}/${upics.length} files)`;
+                
+                // Download file
+                try {
+                    addLog(`Downloading: ${filename}`, "info");
+                    const fileBlob = await downloadFileWithRetry(url, filename);
+                    
+                    if (fileBlob) {
+                        zip.file(filename, fileBlob);
+                        successfulDownloads++;
+                    } else {
+                        failedFiles.push({ url, filename, folder: folderName });
+                        addLog(`Failed to download: ${filename}`, "error");
+                    }
+                } catch (error) {
+                    failedFiles.push({ url, filename, folder: folderName, error: error.message });
+                    addLog(`Error downloading ${filename}: ${error.message}`, "error");
+                }
+            }
+            
+            // Create and save ZIP if any files were downloaded
+            if (successfulDownloads > 0) {
+                try {
+                    addLog(`Creating ZIP for ${folderName}...`, "info");
+                    document.getElementById('currentFileInfo').textContent = `Creating ZIP: ${folderName}`;
+                    
+                    const zipBlob = await zip.generateAsync({ type: "blob" }, (metadata) => {
+                        if (metadata.percent) {
+                            document.getElementById('currentProgress').style.width = `${metadata.percent}%`;
+                        }
+                    });
+                    
+                    // Save the ZIP file
+                    saveAs(zipBlob, `${folderName}_(${successfulDownloads}_files).zip`);
+                    
+                    addLog(`Successfully downloaded ${folderName} with ${successfulDownloads} files`, "success");
+                    downloadedFiles += successfulDownloads;
+                    
+                    return true;
+                } catch (error) {
+                    addLog(`Error creating ZIP for ${folderName}: ${error.message}`, "error");
+                    return false;
+                }
+            } else {
+                addLog(`No files downloaded for ${folderName}`, "warning");
+                return false;
+            }
+        }
+        
+        // Download single file with retry logic
+        async function downloadFileWithRetry(url, filename, maxRetries = 3) {
+            for (let attempt = 1; attempt <= maxRetries; attempt++) {
+                try {
+                    const response = await fetch(url);
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+                    return await response.blob();
+                } catch (error) {
+                    if (attempt === maxRetries) {
+                        throw error;
+                    }
+                    addLog(`Retry ${attempt}/${maxRetries} for ${filename}`, "warning");
+                    await delay(1000 * attempt); // Exponential backoff
+                }
+            }
+        }
+        
+        // Show download queue
+        function showDownloadQueue() {
+            const queueContainer = document.getElementById('queueContainer');
+            const queueElement = document.getElementById('downloadQueue');
+            
+            queueContainer.style.display = 'block';
+            queueElement.innerHTML = '';
+            
+            for (let i = 0; i < folders.length; i++) {
+                const folderDiv = document.createElement('div');
+                folderDiv.className = 'download-queue-item';
+                folderDiv.id = `folder-${i}`;
+                folderDiv.innerHTML = `
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="status-indicator status-pending" id="status-${i}"></span>
+                            <strong>Folder ${i + 1}</strong> (${folders[i].length} files)
+                        </div>
+                        <span id="folder-status-${i}" class="badge badge-secondary">Pending</span>
+                    </div>
+                `;
+                queueElement.appendChild(folderDiv);
+            }
+        }
+        
+        // Update queue status
+        function updateQueueStatus(folderIndex, status) {
+            const statusIndicator = document.getElementById(`status-${folderIndex}`);
+            const folderElement = document.getElementById(`folder-${folderIndex}`);
+            const statusBadge = document.getElementById(`folder-status-${folderIndex}`);
+            
+            if (!statusIndicator) return;
+            
+            // Remove all status classes
+            statusIndicator.className = 'status-indicator';
+            folderElement.className = 'download-queue-item';
+            
+            // Set new status
+            switch(status) {
+                case 'pending':
+                    statusIndicator.classList.add('status-pending');
+                    statusBadge.textContent = 'Pending';
+                    statusBadge.className = 'badge badge-secondary';
+                    break;
+                case 'downloading':
+                    statusIndicator.classList.add('status-downloading');
+                    folderElement.classList.add('active');
+                    statusBadge.textContent = 'Downloading';
+                    statusBadge.className = 'badge badge-primary';
+                    break;
+                case 'completed':
+                    statusIndicator.classList.add('status-completed');
+                    folderElement.classList.add('completed');
+                    statusBadge.textContent = 'Completed';
+                    statusBadge.className = 'badge badge-success';
+                    break;
+                case 'failed':
+                    statusIndicator.classList.add('status-failed');
+                    statusBadge.textContent = 'Failed';
+                    statusBadge.className = 'badge badge-danger';
+                    break;
+            }
+        }
+        
+        // Finish download
+        function finishDownload() {
+            isDownloading = false;
+            
+            // Update UI
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('pauseBtn').disabled = true;
+            document.getElementById('stopBtn').disabled = true;
+            document.getElementById('globalStatus').className = 'badge badge-success';
+            document.getElementById('globalStatus').textContent = 'Completed';
+            
+            document.getElementById('currentProgress').style.width = '100%';
+            document.getElementById('overallProgress').style.width = '100%';
+            document.getElementById('progressText').textContent = `100% (${upics.length}/${upics.length} files)`;
+            document.getElementById('currentFolderText').textContent = 'All folders downloaded';
+            document.getElementById('currentFileInfo').textContent = 'Download complete!';
+            
+            // Show summary
+            const successCount = upics.length - failedFiles.length;
+            addLog(`Download completed! ${successCount}/${upics.length} files downloaded successfully`, "success");
+            
+            if (failedFiles.length > 0) {
+                addLog(`${failedFiles.length} files failed to download`, "error");
+                document.getElementById('retryBtn').style.display = 'inline-block';
+                
+                // Show failed files
+                addLog("Failed files:", "error");
+                failedFiles.forEach(item => {
+                    addLog(`  • ${item.filename} (${item.folder})`, "error");
+                });
+            }
+        }
+        
+        // Pause download
+        function pauseDownload() {
+            if (!isDownloading) return;
+            
+            if (!isPaused) {
+                isPaused = true;
+                document.getElementById('pauseBtn').innerHTML = '<i class="fas fa-play"></i> Resume';
+                document.getElementById('globalStatus').className = 'badge badge-warning';
+                document.getElementById('globalStatus').textContent = 'Paused';
+                addLog("Download paused", "warning");
+            } else {
+                isPaused = false;
+                document.getElementById('pauseBtn').innerHTML = '<i class="fas fa-pause"></i> Pause';
+                document.getElementById('globalStatus').className = 'badge badge-primary';
+                document.getElementById('globalStatus').textContent = 'Downloading';
+                addLog("Download resumed", "info");
+                downloadNextFolder();
+            }
+        }
+        
+        // Stop download
+        function stopDownload() {
+            if (!isDownloading) return;
+            
+            if (confirm("Are you sure you want to stop the download?")) {
+                isDownloading = false;
+                isPaused = false;
+                
+                // Update UI
+                document.getElementById('startBtn').disabled = false;
+                document.getElementById('pauseBtn').disabled = true;
+                document.getElementById('stopBtn').disabled = true;
+                document.getElementById('pauseBtn').innerHTML = '<i class="fas fa-pause"></i> Pause';
+                document.getElementById('globalStatus').className = 'badge badge-danger';
+                document.getElementById('globalStatus').textContent = 'Stopped';
+                
+                addLog("Download stopped by user", "warning");
+            }
+        }
+        
+        // Retry failed downloads
+        async function retryFailed() {
+            if (failedFiles.length === 0) return;
+            
+            if (!confirm(`Retry ${failedFiles.length} failed downloads?`)) return;
+            
+            // Reset failed files array for retry
+            const retryFiles = [...failedFiles];
+            failedFiles = [];
+            
+            // Create folders from failed files
+            const folderMap = new Map();
+            retryFiles.forEach(file => {
+                if (!folderMap.has(file.folder)) {
+                    folderMap.set(file.folder, []);
+                }
+                folderMap.get(file.folder).push(file.url);
+            });
+            
+            // Convert to array of folders
+            folders = Array.from(folderMap.entries()).map(([folderName, urls]) => ({
+                name: folderName,
+                urls: urls
+            }));
+            
+            // Reset state
+            isDownloading = true;
+            isPaused = false;
+            currentFolderIndex = 0;
+            downloadedFiles = upics.length - retryFiles.length; // Already downloaded files
+            
+            // Update UI
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('pauseBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = false;
+            document.getElementById('retryBtn').style.display = 'none';
+            document.getElementById('globalStatus').className = 'badge badge-primary';
+            document.getElementById('globalStatus').textContent = 'Retrying';
+            
+            addLog(`Retrying ${retryFiles.length} failed files`, "info");
+            
+            // Retry downloads
+            for (let i = 0; i < folders.length; i++) {
+                if (!isDownloading || isPaused) break;
+                
+                const folder = folders[i];
+                addLog(`Retrying ${folder.name} (${folder.urls.length} files)`, "info");
+                
+                await downloadFolderAsZip(folder.urls, folder.name + '_retry');
+                
+                if (!isPaused && isDownloading) {
+                    currentFolderIndex++;
+                }
+            }
+            
+            finishDownload();
+        }
+        
+        // Add log message
+        function addLog(message, type = 'info') {
+            const logsElement = document.getElementById('downloadLogs');
+            const now = new Date();
+            const timeString = now.toLocaleTimeString();
+            
+            const logEntry = document.createElement('div');
+            logEntry.className = `mb-1 ${type === 'error' ? 'text-danger' : type === 'warning' ? 'text-warning' : type === 'success' ? 'text-success' : 'text-muted'}`;
+            logEntry.innerHTML = `<small>[${timeString}]</small> ${message}`;
+            
+            logsElement.appendChild(logEntry);
+            logsElement.scrollTop = logsElement.scrollHeight;
+        }
+        
+        // Clear logs
+        function clearLogs() {
+            document.getElementById('downloadLogs').innerHTML = '';
+        }
+        
+        // Utility function for delay
+        function delay(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+    </script>
+</body>
+</html>
